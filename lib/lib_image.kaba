@@ -11,73 +11,119 @@ class lib__math@@Color
 		var s: lib__string
 		return s
 
+
+
+
+class lib__Error
+	var msg: lib__string
+	func __init__()
+	func __init__(_msg: lib__string)
+		msg = _msg
+	func __assign__(o: Self)
+		msg = o.msg
+
+
 class lib__image@@Image
 	var width, height: i32
 	var mode, __align__: i32
 	var data: lib__i32@list
 	var alpha_used: bool
-	var error: bool
+	func __init__()
+		width = 0
+		height = 0
 	func __init__(w: i32, h: i32, c: Color)
 		width = w
 		height = h
-		error = true
 		if w > 0
-			error = false
 			data.resize(w * h)
 			var ic = 0xff000000 + int(255.0 * c.b) + (int(255.0 * c.g) << 8) + (int(255.0 * c.r) << 16)
 			for mut d in data.data
 				for i in 0:len(data)
 					d[i] = ic
-	
-	func static _create_dummy() -> xfer[Self]
-		for mut im in lib__@malloc(sizeof(Self)) as Self*
-			im.__init__(0, 0, Color(0,0,0,0))
-			return &im as xfer[Self]
+
+	func mut __assign__(o: Self)
+		width = o.width
+		height = o.height
+		data = o.data
+		mode = o.mode
+		alpha_used = o.alpha_used
 
 	# TODO this should return xfer?[]
-	func static load(filename: lib__os@@Path) -> xfer[Self]
+	func static load(filename: lib__os@@Path) -> lib__image@@result@lbImage@rb
+		var ee: lib__string
 		var temp: lib__string
 		var h = open(filename, O_RDONLY)
 		if h < 0
-			return _create_dummy()
+			#raise Error("not found")
+			return Ret(lib__Error(ee))
 		temp.resize(32)
 		for t in temp.data
 			var r = read(h, &t[0], 18)
 			if r < 0
 				close(h)
-				return _create_dummy()
-			for mut im in lib__@malloc(sizeof(Self)) as Self*
-				var offset = t[0] as i32
-				var ww = t[13] as i32
-				var width = t[12] as i32
-				width += (ww*256)
-				var hh = t[15] as i32
-				var height = t[14] as i32
-				height += (hh*256)
-	
-				var c: Color
-				c.r = 1
-				c.g = 0
-				c.b = 0
-				im.__init__(width, height, c)#color.RED)
-	
-				for i in 0:offset
-					let _ = read(h, &t[0], 1)
-	
-				for id in im.data.data
-					for y in 0:height
-						let _ = read(h, &id[y * width], 4*width)
-				
-				#for y in 0:height
+				#raise Error("not found")
+				return Ret(lib__Error(ee))
+			var im: Self
+			var offset = t[0] as i32
+			var ww = t[13] as i32
+			var width = t[12] as i32
+			width += (ww*256)
+			var hh = t[15] as i32
+			var height = t[14] as i32
+			height += (hh*256)
+
+			var c: Color
+			c.r = 1
+			c.g = 0
+			c.b = 0
+			im.__init__(width, height, c)#color.RED)
+
+			for i in 0:offset
+				let _ = read(h, &t[0], 1)
+
+			for id in im.data.data
+				for y in 0:height
+					let _ = read(h, &id[y * width], 4*width)
+
+			#for y in 0:height
 #					for x in 0:width
 #						int c
 #						if read(h, &c, 4) == 4
 #							im.data.data[x + y * width] = c
 #						else
 #							im.data.data[x + y * width] = 0xffff0000
-				
-				close(h)
-				return &im as xfer[Self]
+
+			close(h)
+			return Ret(im)
 		close(h)
-		return _create_dummy()
+		#raise Error("xxxx")
+		return Ret(lib__Error(ee))
+
+
+class lib__image@@result@lbImage@rb
+	var x: u8[sizeof(lib__image@@Image)]
+	var type: i32
+	func mut __init__()
+		type = 0
+	func mut __init__(_im: lib__image@@Image)
+		type = 1
+		var im = &self as lib__image@@Image&
+		im.__init__()
+		im = _im
+	func mut __init__(_e: lib__Error)
+		type = 2
+		var e = &self as lib__Error&
+		e.__init__()
+		e = _e
+	func mut __assign__(o: Self)
+		if o.type == 1
+			self.__init__(&o as lib__image@@Image&)
+		else if o.type == 2
+			self.__init__(&o as lib__Error&)
+	func has_value() -> bool
+		return type == 1
+
+
+
+
 

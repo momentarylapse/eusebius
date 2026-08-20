@@ -1,4 +1,4 @@
-use .common.common
+use .common.common.*
 
 const MAX_SEMAPHORES_PER_SET = 32
 const MAX_SEMAPHORE_SETS = 64
@@ -14,11 +14,11 @@ class SemaphoreSet
 
 class SemaphoreController
 	var sets: SemaphoreSet[MAX_SEMAPHORE_SETS]
-	
+
 	func mut init()
 		for mut s in sets
 			s.key = -1
-	
+
 	func mut create(key: int, num: int, pid: int) -> int
 		if num > MAX_SEMAPHORES_PER_SET
 			return -1
@@ -31,5 +31,5 @@ class SemaphoreController
 					s.sem[j].value = 0
 				return i
 		return -ENOSPC
-	
-	
+
+

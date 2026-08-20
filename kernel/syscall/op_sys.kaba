@@ -11,8 +11,8 @@ use ..fs.access.*
 use ..time.timevalue.*
 use ..time.timer.*
 
-use op_fs.*
-use io.text.*
+use .op_fs.*
+use ..io.text.*
 
 
 func sys_hi() -> i64
@@ -41,7 +41,7 @@ func sys_ipc(out t: Task, cmd: i32, p1: i64, p2: i64, p3: i32) -> i64
 						return -ENOMEM
 					s.refcount ++
 					t.page_root_dir.map_linear(r.vaddr, s.physical_addr, s.size, PageFlags.WRITABLE | PageFlags.USER)
-					
+
 					var o = _i2p(p2) as i64&
 					o = r.vaddr
 #					if !t.page_root_dir.memcpy2task(p2, &r.dest, 4)

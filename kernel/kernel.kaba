@@ -27,7 +27,7 @@ func main()
 	read_data_from_init()
 	TextMode.init()
 	TextMode.clear()
-	
+
 	prints("Welcome to ")
 	prints(KERNEL_NAME)
 	prints(" ")
@@ -45,7 +45,7 @@ func main()
 
 	TaskManager.init()
 	Cpu.enable_sse()
-	
+
 	IrqManager.init()
 	ErrorManager.init()
 
@@ -64,13 +64,13 @@ func main()
 		let _ = FileSystem.mount(BlockDevManager.devs[1], boot, "michifs")
 	else
 		panic("/boot not found")
-	
+
 	StdCharDevs.init()
 
 	Syscall.init()
 
 	TaskManager.load_kalib()
-	
+
 	#--------- experiments:
 	var stdin = kernel_open("/dev/tty", O_RDONLY, &FileSystem.root)
 	var stdout = kernel_open("/dev/tty", O_WRONLY, &FileSystem.root)
@@ -79,15 +79,15 @@ func main()
 #	TaskManager.add_dummy()
 #	TaskManager.load_user_task("/bin/simple", nil, stdin, stdout)
 	TaskManager.load_user_task_checked("/bin/shell", nil, stdin, stdout)
-	
+
 	KernelTimer.init(raw_function_pointer(Scheduler.interrupt_handler), 5)
 	Scheduler.run()
-	
 
-##	
+
+##
 ##	if kernel_task.sys_execute(_p2i(&"/bin/shell"), stdin, stdout) < 0
 ##		panic("can not read file /bin/shell!")
-##	
+##
 ##	Scheduler.start()
 ##	panic("test")
 
@@ -100,7 +100,7 @@ func main()
 	#IrqManager.slow_endless_loop()
 	while true
 		pass
-##	
+##
 ##	panic("no tasks")
 ##
 ##

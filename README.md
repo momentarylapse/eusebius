@@ -11,7 +11,7 @@ Mostly, you need the **kaba** compiler.
 ```
 git clone https://github.com/momentarylapse/kaba.git
 cd kaba
-git checkout 20a4b139943b3036f6521432c5d65f29335f0fc1
+#git checkout 6c89cf82c1b39e349c0d7e4f95ac8d7ad7b7eb05      <- tested with this version
 mkdir build
 cd build
 ccmake ..

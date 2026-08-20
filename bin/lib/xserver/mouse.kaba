@@ -11,39 +11,37 @@ class MouseController
 	var x, y, flags: int
 	var cursor: owned![XWindow]
 	var drag_win: XWindow*
-	
+
 	var dev: int
 	var sending: bool
-	
+
 	func __init__()
 		scale = 1.0 #3.5
-	
+
 		x = screen_width / 2
 		y = screen_height / 2
 		xx = x * scale
 		yy = y * scale
 		dev = open("/dev/mouse", O_RDONLY | O_NONBLOCK)
 		#fcntl(dev, F_SETFL, O_RDONLY | O_NONBLOCK)
-		
+
 		drag_win = nil
 		sending = false
-	
+
 	func mut set(x: int, y: int)
 		self.x = x
 		self.y = y
 		xx = x * scale
 		yy = y * scale
-		
+
 	func mut create_cursor()
-		var im = Image.load("/images/cursor.tga")
-		# FIXME should return xfer?[]...
-	
-		if im.error
+		try
+			let im = Image.load("/images/cursor.tga")!
+			cursor = new XWindow(nil, x - im.width/2, y - im.height/2, im.width, im.height, WF_TRANSPARENT | 7)
+			cursor.fill_image(0, 0, &im)
+		except
 			cursor = new XWindow(nil, x-16, y-16, 32, 32, WF_TRANSPARENT | 7)
 			cursor.fill(0xffc0c0c0)
-		else
-			cursor = new XWindow(nil, x - im.width/2, y - im.height/2, im.width, im.height, WF_TRANSPARENT | 7)
-			cursor.fill_image(0, 0, im)
 
 	func mut poll_single() -> bool
 		var m: int[4]
@@ -65,7 +63,7 @@ class MouseController
 			yy = max_y
 		x = xx / scale
 		y = yy / scale
-	
+
 		return true
 
 	func mut poll()

@@ -32,7 +32,7 @@ func _p2i(p: void*) -> i64
 
 #class PointerWrapper
 #	void *p
-	
+
 func _i2p(i: i64) -> void&
 #	PointerWrapper *p = &i
 #	return p.p

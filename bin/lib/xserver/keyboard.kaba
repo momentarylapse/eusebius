@@ -1,11 +1,11 @@
 use ..std.file.*
 use ..x.keyboard.*
-use controller.*
+use .controller.*
 ##use hui
 
 class KeyboardController
-	var key: int
-	var handle: int
+	var key: i32
+	var handle: i32
 	var control, shift, altgr: bool
 	var escaped: bool
 	func __init__()
@@ -15,7 +15,7 @@ class KeyboardController
 		shift = false
 		altgr = false
 		escaped = false
-	func mut digest(_k: int)
+	func mut digest(_k: i32)
 		var k = _k
 		if k == 0xe0
 			escaped = true
@@ -24,7 +24,7 @@ class KeyboardController
 		if escaped
 			k += 0xe000
 		escaped = false
-	
+
 		if (k & 0x80) > 0
 			if k == 0xaa or k == 0xb6
 				shift = false
@@ -38,7 +38,7 @@ class KeyboardController
 			control = true
 		if k == 0xe038
 			altgr = true
-		
+
 		key = getkey(k)
 		if key < 0
 			return
@@ -48,11 +48,11 @@ class KeyboardController
 			key += KEY_CONTROL
 		if altgr
 			key += KEY_ALT
-		
+
 #		for cc in cmds.clients
 #			cc.send_key()
 
-	func getkey(k: int) -> int
+	func getkey(k: i32) -> i32
 		if k == 0x1c
 			return KEY_RETURN
 		if k == 0x39
@@ -107,7 +107,7 @@ class KeyboardController
 			return KEY_SZ
 		if k == 0x0d
 			return -1 # '´'
-			
+
 		if k == 0x1e
 			return KEY_A
 		if k == 0x30

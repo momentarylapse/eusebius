@@ -9,7 +9,7 @@ func main(arg: string[])
 	var dir = Path(arg[1])
 	var list = fs.search(dir, "*", "f")
 	print(str(list))
-	var f = fs.open(arg[0], "wb")
+	var f = fs.open(arg[0], "wb")!
 	#f.stream.seek(ClusterSize)
 	#h.seek(ClusterSize)
 	var dummy: bytes
@@ -26,7 +26,7 @@ func main(arg: string[])
 			f << 1 # flags
 		else
 			f << 0
-		var size: int = fs.size(dir | e)
+		var size: int = fs.size(dir | e)!
 		f << size
 		f << 1 # number of file parts
 		f << cluster
@@ -43,8 +43,8 @@ func main(arg: string[])
 	for e in list
 		let ee = dir | e
 		let s = "dd if='{{ee}}' of='{{arg[0]}}' bs=2048 seek={{cluster}}"
-		shell_execute(s)
-		let size = fs.size(ee)
+		shell_execute(s)!
+		let size = fs.size(ee)!
 		let num_clusters = (size - 1) / ClusterSize + 1
 		cluster += num_clusters
 		#string t = FileRead(arg[1] + e.name)
@@ -55,5 +55,5 @@ func main(arg: string[])
 #		#f.WriteBuffer(t)
 #		for int n, e.size/4 + 1, (((e.size - 1) / ClusterSize + 1) * ClusterSize) / 4
 #			f.WriteInt(0)
-	
+
 	#FileClose(f)

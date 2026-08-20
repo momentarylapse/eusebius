@@ -60,14 +60,16 @@ class lib__Exception
 	func virtual __str__() -> lib__string
 		return msg
 
-func lib__raise(e: xfer[lib__Exception])
+func lib__@raise_legacy(e: xfer[lib__Exception])
 #	var msg: string& = &e.msg
 #	lib_print_endl = false
 #	lib__print("\n  EXCEPTION:    ")
 #	lib__print(*msg)
 #	lib__print("\n")
 	lib__print("\n  EXCEPTION:    ")
-	exit(1)	
+	exit(1)
+
+
 
 ##--------------------------------------------------------------------------
 ## start
@@ -86,13 +88,13 @@ func lib__raise(e: xfer[lib__Exception])
 func init_lib()
 	lib_print_endl = true
 	_init_memory()
-	
+
 	rand_state = 0
-	
+
 #	sigaction(SIGSEGV, raw_function_pointer(signal_handler_segv))
-	
+
 	stdin = 0
 	stdout = 1
-	
-	
+
+
 
