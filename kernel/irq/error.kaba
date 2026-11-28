@@ -1,9 +1,9 @@
-use common.*
-use common.macros.*
-use io.text.*
-use task.task.*
-use task.scheduler.*
-use irq.irq.*
+use ..common.common.*
+use ..common.macros.*
+use ..io.text.*
+use ..task.task.*
+use ..task.scheduler.*
+use ..irq.irq.*
 use kaba
 
 const ERROR_STACK_SIZE = 4096
@@ -80,7 +80,7 @@ class ErrorManager as @noauto
 
 	func static init()
 		prints("setting error handler...")
-		
+
 		IrqManager.set_func(0, raw_function_pointer(int_00))
 		IrqManager.set_func(1, raw_function_pointer(int_01))
 		IrqManager.set_func(2, raw_function_pointer(int_02))
@@ -101,7 +101,7 @@ class ErrorManager as @noauto
 		IrqManager.set_func(17, raw_function_pointer(int_17))
 		IrqManager.set_func(19, raw_function_pointer(int_19))
 		IrqManager.set_func(21, raw_function_pointer(int_21))
-		
+
 		prints("ok\n")
 
 #	func static handle_task_error(out t: Task, out e: Task, i: int)
@@ -116,28 +116,28 @@ class ErrorManager as @noauto
 #	#	cstring s
 #	#	get_error_text(i, s)
 #	#	prints(s)
-#		
+#
 #		# TODO send signal
-#		
+#
 #		if i == 13 or i == 14 # GPF / page fault
 #			t.handle_signal_link_iret(SIGSEGV)
 #		else
 #			t.die(i-666)
-#		
+#
 #		int pid_next = Scheduler.get_next_task(pid)
 #		Scheduler.reconnect_tasks(pid_next, e)
-#		
+#
 #
 #	func static handle_kernel_error(t: Task, i: int)
 #		cstring s
 #		get_error_text(i, s)
-#		
+#
 #		prints("\neip=")
 #		printh(t.tss.eip, 4)
 #		prints("  esp=")
 #		printh(t.tss.esp, 4)
 #		prints("\n")
-#		
+#
 #		#if i == 0
 #	#		prints("   eflags=")
 #	#		printh(&KernelTask.tss.eflags, 4)
@@ -157,13 +157,13 @@ class ErrorManager as @noauto
 #			var e = Error.tasks[i]
 #			int prev_pid = e.get_prev_pid()
 #			var prev = &TaskManager.tasks[prev_pid]
-#			
+#
 #			# handle error
 #			if prev.kernel_mode
 #				handle_kernel_error(prev, i)
 #			else
 #				handle_task_error(prev, e, i)
-#			
+#
 #			asm {
 #				iret
 #			}
@@ -181,7 +181,7 @@ class ErrorManager as @noauto
 			#TaskManager.process_waiting_tasks(KernelTimer.tv)
 			Scheduler.do_scheduling()
 			Scheduler.enter_task(frame)
-		
+
 	func static handle_page_fault(__frame: InterruptFrame*)
 		var _frame = __frame # FIXME mut workaround
 		for mut t in Scheduler.cur
@@ -196,7 +196,7 @@ class ErrorManager as @noauto
 			#TaskManager.process_waiting_tasks(KernelTimer.tv)
 			Scheduler.do_scheduling()
 			Scheduler.enter_task(frame)
-		
+
 #
 	func static @noframe int_00()
 		int_handler(0)
@@ -272,8 +272,8 @@ class ErrorManager as @noauto
 		int_handler(21)
 #	func static @noframe int_XX()
 #		int_handler(2004)
-#		
-#		
+#
+#
 #	func static @noframe int_ignore_dummy()
 #		asm {
 #			_ignore_interrupt_handler:
@@ -309,19 +309,19 @@ class ErrorManager as @noauto
 #		handler[13] = int_13
 #		handler[14] = int_14
 #		handler[15] = int_15
-#		
+#
 #		for h,i in handler
 #			tasks[i] = TaskManager.add_task_kernel("irq-error", h, ERROR_STACK_SIZE, kernel_task)
 #			irq.set_task(i, tasks[i])
-#		
-#		
+#
+#
 #		# tell the cpu to ignore sse/task-switch-exceptions
 #		asm {
 #			mov eax, _ignore_interrupt_handler
 #			mov Error.ignore_handler, eax
 #		}
 #		irq.set_func(7, ignore_handler)
-#	
+#
 #		prints("   ok\n")
 #
 
