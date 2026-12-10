@@ -3,12 +3,14 @@ use ..io.text.*
 use ..mem.memory.*
 use ..mem.heap.*
 
+
 let PAGE_SIZE = 4096
 let PAGE_TABLE_ENTRIES = PAGE_SIZE / 8 #512
 let PAGE_TABLES_OFFSET = 0x00800000
 #let LINEAR_AREA = 0x01000000 # 16mb linearly mapped
 let MAX_PAGE_MASKS = 32768 # 2^32 / PAGE_SIZE / 32
-# 1 mask = 32 pages = 128k
+let PAGES_PER_MASK = 32 # 1 mask = 32 pages = 128k
+let FULL_MASK = 0xffffffff
 
 # pointer: 48bit = 9bit in L4 + 9bit in PDPT + 9bit in PDT + 9bit in PT + 12bit offset in page
 # 1 L4 => ...
@@ -21,12 +23,14 @@ let MAX_PAGE_MASKS = 32768 # 2^32 / PAGE_SIZE / 32
 
 # PageRoot(L4) -> PageDirectoryPointerTable -> PageDirectoryTable -> PageTable -> Page
 
+
 class Page as @noauto
 	var e: i64[PAGE_TABLE_ENTRIES]
-	
+
 	func mut clear()
 		for i in 0:PAGE_TABLE_ENTRIES
 			e[i] = 0
+
 
 enum PageFlags as @noauto
 	PRESENT = 0x100
@@ -36,52 +40,53 @@ enum PageFlags as @noauto
 
 
 class PageTable extends Page
-	func count_entries() -> int
+	func count_entries() -> i32
 		var num_entries = 0
 		for ee in e
 			if ee != 0
 				num_entries ++
 		return num_entries
-		
-	func globalref get_sub(index: int) -> PageTable*
+
+	func globalref get_sub(index: i32) -> PageTable*
 		return _i2p(e[index] & 0xfffffffffffff000) as PageTable*
-	
-	func mut get_or_create_sub(index: int, flags: PageFlags) -> PageTable&
+
+	func mut get_or_create_sub(index: i32, flags: PageFlags) -> PageTable&
 		if e[index] == 0
 			let pos = Paging.reserve_physical_page()
 			var sub = _i2p(pos) as PageTable&
 			sub.clear()
-			e[index] = pos + int(flags)
+			e[index] = pos + i32(flags)
 			return sub
 		else
 			return _i2p(e[index] & 0xfffffffffffff000) as PageTable&
 
 
 # split virtual address -> page indices
-func page_params(vaddr: i64) -> (int,int,int,int)
-	let dirp_no = int(vaddr >> 30)
-	let dir_no = int(vaddr >> 21) & 0x000001ff # 512 dirs
-	let page_no = int (vaddr >> 12) & 0x000001ff
-	let offset = int(vaddr) & 0x00000fff
+func page_params(vaddr: i64) -> (i32,i32,i32,i32)
+	let dirp_no = i32(vaddr >> 30)
+	let dir_no = i32(vaddr >> 21) & 0x000001ff # 512 dirs
+	let page_no = i32(vaddr >> 12) & 0x000001ff
+	let offset = i32(vaddr) & 0x00000fff
 	return (dirp_no, dir_no, page_no, offset)
+
 
 class PageRootTable extends PageTable
 
 	# (does not reserve pages, but page tables)
-	func mut map_linear(_vaddr: i64, _paddr: i64, size: int, _flags: PageFlags)
+	func mut map_linear(_vaddr: i64, _paddr: i64, size: i32, _flags: PageFlags)
 		let vaddr = _vaddr & 0xfffffffffffff000
 		var paddr = _paddr & 0xfffffffffffff000
 		var (dirp_no, dir_no, page_no, offset) = page_params(vaddr)
 		var npages = ceil_quot(size, PAGE_SIZE)
 		var table_flags = PageFlags.PRESENT | PageFlags.WRITABLE | PageFlags.GLOBAL | PageFlags.USER
 		let flags = _flags | PageFlags.PRESENT | PageFlags.GLOBAL #| PageFlags.USER
-		
+
 		var pdpt = get_or_create_sub(0, table_flags)
 		var pdt = pdpt.get_or_create_sub(dirp_no, table_flags)
-		
+
 		while npages > 0
 			var pt = pdt.get_or_create_sub(dir_no, table_flags)
-			
+
 			# pages
 			var i0 = page_no
 			var i1 = page_no + npages
@@ -90,13 +95,14 @@ class PageRootTable extends PageTable
 			for i in i0:i1
 				if pt.e[i] != 0
 					panic("double map")
-				pt.e[i] = paddr + int(flags)
+				pt.e[i] = paddr + i32(flags)
 				paddr += PAGE_SIZE
 			npages -= i1-i0
 			dir_no ++
 			page_no = 0
 
-	func mut map_by_alloc(_vaddr: i64, size: int, _flags: PageFlags) -> bool
+
+	func mut map_by_alloc(_vaddr: i64, size: i32, _flags: PageFlags) -> bool
 		var vaddr = _vaddr & 0xfffffffffffff000
 		var (dirp_no, dir_no, page_no, offset) = page_params(vaddr)
 		var npages = ceil_quot(size, PAGE_SIZE)
@@ -105,10 +111,10 @@ class PageRootTable extends PageTable
 
 		var pdpt = get_or_create_sub(0, table_flags)
 		var pdt = pdpt.get_or_create_sub(dirp_no, table_flags)
-		
+
 		while npages > 0
 			var pt = pdt.get_or_create_sub(dir_no, table_flags)
-			
+
 			# pages
 			var i0 = page_no
 			var i1 = page_no + npages
@@ -119,21 +125,22 @@ class PageRootTable extends PageTable
 				if paddr == -1
 					unmap(vaddr, size, true)
 					return false
-				pt.e[i] = paddr + int(flags)
+				pt.e[i] = paddr + i32(flags)
 			npages -= i1-i0
 			dir_no ++
 			page_no = 0
 		return true
-	
-	func mut unmap(_vaddr: i64, size: int, dealloc: bool)
+
+
+	func mut unmap(_vaddr: i64, size: i32, dealloc: bool)
 		var vaddr = _vaddr & 0xfffffffffffff000
 		var (dirp_no, dir_no, page_no, offset) = page_params(vaddr)
 		var npages = ceil_quot(size, PAGE_SIZE)
 #		prints("UNMAP")
-		
+
 		for mut pdpt in get_sub(0)
 			for mut pdt in pdpt.get_sub(dirp_no)
-		
+
 #				printi(npages)
 				while npages > 0
 					let i0 = page_no
@@ -155,14 +162,14 @@ class PageRootTable extends PageTable
 #				prints(" ")
 #				printi(dir_no)
 #		prints("   XXX ")
-		
 
-	func mut update_flags(_vaddr: i64, size: int, _flags: PageFlags)
+
+	func mut update_flags(_vaddr: i64, size: i32, _flags: PageFlags)
 		let vaddr = _vaddr & 0xfffffffffffff000
 		var (dirp_no, dir_no, page_no, offset) = page_params(vaddr)
 		var npages = ceil_quot(size, PAGE_SIZE)
 		let flags = _flags | PageFlags.PRESENT | PageFlags.GLOBAL | PageFlags.USER
-		
+
 		for mut pdpt in get_sub(0)
 			for mut pdt in pdpt.get_sub(dirp_no)
 				while npages > 0
@@ -173,18 +180,19 @@ class PageRootTable extends PageTable
 						if i1 > PAGE_TABLE_ENTRIES
 							i1 = PAGE_TABLE_ENTRIES
 						for i in i0:i1
-							pt.e[i] = (pt.e[i] & 0xfffffffffffff000) + int(flags)
+							pt.e[i] = (pt.e[i] & 0xfffffffffffff000) + i32(flags)
 						npages -= i1-i0
 						dir_no ++
 						page_no = 0
-	
-	func find_unmapped_space(vaddr_start: i64, size: int) -> i64
+
+
+	func find_unmapped_space(vaddr_start: i64, size: i32) -> i64
 		var start = (vaddr_start & 0xfffffffffffff000)
 		let npages = ceil_quot(size, PAGE_SIZE)
 		var (dirp_no, _dir_no, _page_no, offset) = page_params(start)
 		var dir_no = _dir_no
 		var page_no = _page_no
-		
+
 		## assuming <start> to be at the beginning of some table...
 
 		var vaddr = start
@@ -221,6 +229,7 @@ class PageRootTable extends PageTable
 				dir_no = 0
 		return -1
 
+
 	func virtual_to_physical(addr: i64) -> i64
 		var (dirp_no, dir_no, page_no, offset) = page_params(addr)
 		for pdpt in get_sub(0)
@@ -231,13 +240,15 @@ class PageRootTable extends PageTable
 						return 0
 					return n + offset
 		return 0
-	
-	# TODO rethink
-	func addr2kernel(addr: int) -> int
-		return addr
+
 
 	# TODO rethink
-	func memcpy2kernel(_o: void&, _addr: int, _size: int) -> bool
+	func addr2kernel(addr: i32) -> i32
+		return addr
+
+
+	# TODO rethink
+	func memcpy2kernel(_o: void&, _addr: i32, _size: i32) -> bool
 		panic("TODO: memcpy2kernel()")
 #		var o = _o as cstring&
 #		var addr = _addr
@@ -279,7 +290,7 @@ class PageRootTable extends PageTable
 #			size -= num
 #			p := &p[num]
 #		return true
-	
+
 	func copy_pages_to(out dest: PageRootTable&, start1: int, start2: int, size: int)
 		panic("TODO: copy_pages_to()")
 #		var (dirp_no1, dir_no1, page_no1, offset1) = page_params(start1)
@@ -303,7 +314,7 @@ class PageRootTable extends PageTable
 #				dir_no2 ++
 #				pt2 := _i2p(dest.e[dir_no2] & 0xfffff000)
 #			npages --
-	
+
 #	func show()
 #		printh(&self, 64)
 #		prints("...\n")
@@ -312,42 +323,43 @@ class PageRootTable extends PageTable
 #			printh(pt, 64)
 #			prints("...\n")
 
-class Paging as @noauto
-	var static physical_mask: int[MAX_PAGE_MASKS]
-	var static num_physical_masks: int
-	var static pages_allocated: int
-	var static pages_usable: int
-	var static kernel_root_table: PageRootTable&
+namespace Paging
+	var physical_mask: i32[MAX_PAGE_MASKS]
+	var num_physical_masks: i32
+	var pages_allocated: i32
+	var pages_usable: i32
+	var kernel_root_table: PageRootTable&
 
-	func static init()
+
+	func init()
 		prints("enable paging...")
-		
+
 		# test read 24m ID-mapped by init
 #		for i in 0:0x01800000:4
-#			var p = _i2p(i) as int&
+#			var p = _i2p(i) as i32&
 #			var x: int = p
 
-		
+
 		num_physical_masks = memory_size / PAGE_SIZE / 32
 		memory_size = num_physical_masks * PAGE_SIZE * 32 # easier memory management...
 		for i in 0:num_physical_masks
 			physical_mask[i] = 0
-		
+
 		# reserve 8mb for kernel
 		for i in 0:(KERNEL_MEMORY_SIZE / PAGE_SIZE / 32)
 			physical_mask[i] = 0xffffffff
-		
+
 		mark_reserved_by_bios()
-		
+
 		pages_allocated = 0
 		pages_usable = 0
-			
+
 		# kernel: flat paging
 		#let nmax = MemorySize / PAGE_SIZE / 1024
 		kernel_root_table := create_root_table()
-		kernel_root_table.map_linear(0, 0, memory_size, PageFlags.WRITABLE)
-	
-		asm{
+		kernel_root_table.map_linear(0, 0, memory_size + 200000000, PageFlags.WRITABLE)
+
+		asm {
 			#mov eax, cr3
 			mov rax, Paging.kernel_root_table
 			mov cr3, eax
@@ -355,21 +367,21 @@ class Paging as @noauto
 			mov eax, cr0
 			or eax, 0x80000000
 			mov cr0, eax
-		
+
 			# flush cpu prefetch
 			jmp _flush
 			_flush:
 		}
-		
+
 		# test read all memory
 #		for i in 0:memory_size:4
 #			var p = _i2p(i) as int&
 #			var x: int = p
 
 		prints("  ok\n")
-		
-	
-	func static mark_reserved_by_bios()
+
+
+	func mark_reserved_by_bios()
 		for i=>m in bios_mem_map
 			#printi(m.type)
 			#prints("  ")
@@ -378,21 +390,25 @@ class Paging as @noauto
 				break
 			if m.type == 1
 				continue
-			
+
 			let p0 = m.offset / PAGE_SIZE
 			let p1 = ceil_quot(m.offset + m.size, i64(PAGE_SIZE))
-			#printh(&m.offset, 8)
-			#prints("  ")
-			#printh(&p0, 8)
-			#prints("  ")
-			#printh(&p1, 8)
-			#prints("  ")
-			#printi(m.size)
-			#prints("\n")
+#			printh(&m.offset, 8)
+#			prints("  ")
+#			printh(&p0, 8)
+#			prints("  ")
+#			printh(&p1, 8)
+#			prints("  ")
+#			printi(m.size)
+#			prints("\n")
+	#		while true
+	#			pass
 			let _ = reserve_physical_chunk(p0 * PAGE_SIZE, (p1 - p0) * PAGE_SIZE, false)
-	
+	#		kernel_root_table.map_linear(p0 * PAGE_SIZE, p0 * PAGE_SIZE, (p1 - p0) * PAGE_SIZE, PageFlags.WRITABLE)
+
+
 	# does not clear
-	func static reserve_physical_page() -> int
+	func reserve_physical_page() -> i32
 		#prints(" RP ")
 		for i in 0:num_physical_masks
 			if physical_mask[i] == 0xffffffff
@@ -405,10 +421,11 @@ class Paging as @noauto
 					let pos = (i * 32 + j) * PAGE_SIZE
 					return pos
 		return -1
-	
-	func static free_physical_page(paddr: i64)
+
+
+	func free_physical_page(paddr: i64)
 		let page_no = paddr / PAGE_SIZE
-		let mask_no = int(page_no / 32)
+		let mask_no = i32(page_no / 32)
 		if mask_no > num_physical_masks or mask_no < 0
 			return
 		let offset = page_no & 0x0000001f # % 32
@@ -429,7 +446,8 @@ class Paging as @noauto
 			printi(offset)
 			panic("invalid free page")
 
-	func static find_and_reserve_physical_chunk(size: int) -> int
+
+	func find_and_reserve_physical_chunk(size: i32) -> i32
 		let num_pages_req = ceil_quot(size, PAGE_SIZE)
 		let num_masks_req = ceil_quot(num_pages_req, 32)
 		for i in 0:num_physical_masks - num_masks_req
@@ -439,31 +457,38 @@ class Paging as @noauto
 					ok = false
 					break
 			if ok
+				# reserve
 				for j in 0:num_masks_req
-					physical_mask[i+j] = 0xffffffff
-				return i * PAGE_SIZE * 32
+					physical_mask[i+j] = FULL_MASK
+				return i * PAGE_SIZE * PAGES_PER_MASK
 		return 0
 
-	func static reserve_physical_chunk(paddr: int, size: int, test_free: bool) -> bool
+
+	func reserve_physical_chunk(paddr: i32, size: i32, test_free: bool) -> bool
 		if (paddr & 0x00000fff) != 0
 			return false
 		if size == 0
 			return true
 		let npages = ceil_quot(size, PAGE_SIZE)
-		
+
 		# which pages/masks?
-		var p0 = paddr >> 12
+		var p0 = paddr / PAGE_SIZE
 		var p1 = p0 + npages - 1 # inclusive
-		
-		let m0 = p0 >> 5
-		let m1 = p1 >> 5
-		p0 = p0 & 0x0000001f
-		p1 = p1 & 0x0000001f
-		
+#		prints(" RR ")
+#		printh(&paddr, 4)
+#		prints("/")
+#		printh(&npages, 4)
+#		prints("  ")
+
+		let m0 = p0 / PAGES_PER_MASK
+		let m1 = p1 / PAGES_PER_MASK
+		p0 = p0 % PAGES_PER_MASK
+		p1 = p1 % PAGES_PER_MASK
+
 		# boundary masks
-		var mask0 = 0xffffffff << p0
-		let mask1 = 0xffffffff >> (32 - p1 - 1)
-		
+		var mask0 = FULL_MASK << p0
+		let mask1 = FULL_MASK >> (PAGES_PER_MASK - p1 - 1)
+
 		# special case
 		if m0 == m1
 			mask0 = mask0 & mask1
@@ -473,7 +498,7 @@ class Paging as @noauto
 				pages_allocated += npages
 			physical_mask[m0] = physical_mask[m0] | mask0
 			return true
-		
+
 		if test_free
 			# free?
 			if (physical_mask[m0] & mask0) != 0
@@ -483,41 +508,42 @@ class Paging as @noauto
 			for m in m0+1:m1
 				if physical_mask[m] != 0
 					return false
-		
+
 		# allocate
 		physical_mask[m0] = physical_mask[m0] | mask0
 		physical_mask[m1] = physical_mask[m1] | mask1
 		for m in m0+1:m1
-			physical_mask[m] = 0xffffffff
+			physical_mask[m] = FULL_MASK
 		if test_free
 			pages_allocated += npages
 		return true
 
-	func static free_chunk(paddr: int, size: int) -> bool
+
+	func free_chunk(paddr: i32, size: i32) -> bool
 		if (paddr & 0x00000fff) != 0
 			return false
 		if size == 0
 			return true
 		let npages = ceil_quot(size, PAGE_SIZE)
-		
+
 		# which pages/masks?
-		var p0 = paddr >> 12
+		var p0 = paddr / PAGE_SIZE
 		var p1 = p0 + npages
-		let m0 = p0 >> 5
-		let m1 = p1 >> 5
-		p0 = p0 & 0x0000001f
-		p1 = p1 & 0x0000001f
-		
+		let m0 = p0 / PAGES_PER_MASK
+		let m1 = p1 / PAGES_PER_MASK
+		p0 = p0 % PAGES_PER_MASK
+		p1 = p1 % PAGES_PER_MASK
+
 		# boundary masks
-		let mask0 = 0xffffffff >> (32 - p0)
-		let mask1 = 0xffffffff << p1
-		
+		let mask0 = FULL_MASK >> (PAGES_PER_MASK - p0)
+		let mask1 = FULL_MASK << p1
+
 		# special case
 		if m0 == m1
 			physical_mask[m0] = physical_mask[m0] & mask0
 			pages_allocated -= npages
 			return true
-		
+
 		# free
 		physical_mask[m0] = physical_mask[m0] & mask0
 		physical_mask[m1] = physical_mask[m1] & mask1
@@ -526,22 +552,25 @@ class Paging as @noauto
 		pages_allocated -= npages
 		return true
 
-	func static get_used() -> int
+
+	# bytes...
+	func get_used() -> i32
 		var n = 0
 		for i in 0:num_physical_masks
 			if physical_mask[i] == 0
 				continue
-			if physical_mask[i] == 0xffffffff
-				n += 32
+			if physical_mask[i] == FULL_MASK
+				n += PAGES_PER_MASK
 			else
-				for j in 0:32
+				for j in 0:PAGES_PER_MASK
 					let m = 1 << j
 					if (physical_mask[i] & m) > 0
 						n ++
 		return n * PAGE_SIZE
-	
+
+
 	# hmmm, this assumes we are still in linear space...
-	func static create_root_table() -> PageRootTable&
+	func create_root_table() -> PageRootTable&
 		let paddr = reserve_physical_page()
 		if paddr == -1
 			panic("can not create page root table")

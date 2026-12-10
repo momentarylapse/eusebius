@@ -1,15 +1,18 @@
 use ..common.common.*
 use ..io.text.*
 
-var memory_size: int
+
+var memory_size: i32
+
 
 class BiosMemoryMapEntry as @noauto
 	var offset: i64
 	var size: i64
-	var type, dummy: int # type < 0 -> end
+	var type, dummy: i32 # type < 0 -> end
 
 var bios_mem_map: BiosMemoryMapEntry[64]
 
+var ebda_addr: void&
 
 
 func read_data_from_init()
@@ -17,16 +20,22 @@ func read_data_from_init()
 		mov rax, [0x00005100]
 		shl rax, 0x0a
 		mov memory_size, eax
-		
+
 		mov rax, [0x00005104]
 		mov __temp_i__, eax
+
+		xor rax, rax
+		mov ax, [0x0000040e]
+		shl rax, 0x04
+		#mov __temp_i2__, eax
+		mov ebda_addr, rax
 	}
 
 	var num_entries = __temp_i__ # & 0x0000ffff
 	memcpy(&bios_mem_map, _i2p(0x00006000), 64*24)#sizeof(bio_mem_map))
-	
+
 	bios_mem_map[num_entries].type = -1
-	
+
 #	for i=>m in bios_mem_map
 #		if i == 0
 #			continue
@@ -34,6 +43,7 @@ func read_data_from_init()
 #			bmmn = i
 #			m.type = -1
 #			break
+
 
 func show_mem_map()
 	for i=>m in bios_mem_map

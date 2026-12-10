@@ -30,7 +30,7 @@ class InterruptFrame as @noauto
 
 class InterruptDescriptor as @noauto
 	var a, b, c, d: int
-	
+
 	func mut clear()
 		a = 0
 		b = 0
@@ -43,7 +43,7 @@ class InterruptDescriptor as @noauto
 		a = 0x00080000 + (addr & 0xffff)
 		# [31..16] = descriptor[1]
 		# [15..0] = addr[15..0]
-		
+
 		b = (addr & 0xffff0000) + 0x00008e01
 	#	b = (addr & 0xffff0000) + 0x00008e00
 		# [31..16] = addr[31..16]
@@ -53,7 +53,7 @@ class InterruptDescriptor as @noauto
 		# [11..8] = type 0xe
 		# [7..3] = reserved
 		# [2..0] = 1 IST stack
-		
+
 		c = 0 # addr[63..32]
 		#printh(&self, sizeof(self))
 		#prints("\n")
@@ -63,7 +63,7 @@ class InterruptDescriptor as @noauto
 #	func set_task(out t: Task)
 #		t.tss.eflags = 0x000 # Iterrupt Flag = 0
 #		t.status = TASK_STATUS_INTERRUPT
-#		
+#
 #		# Interrupt Task Gate
 #		a = 0x00080000*t.desc # desc,0[15..0]
 #		b = 0x00008500 # 0[31..16],typ
@@ -76,37 +76,42 @@ class InterruptDescriptor as @noauto
 #	#var utask: Task*
 #
 
-class IrqManager as @noauto
-	#var static _dummy: int64
-	var static idt: InterruptDescriptor[256]
-#	var static task_maps: InterruptToSignalMap[MAX_HW_IRQS]
-	var static inside_hw_irq: int
-#	
+namespace IrqManager
+	#var _dummy: int64
+	var idt: InterruptDescriptor[256]
+#	var task_maps: InterruptToSignalMap[MAX_HW_IRQS]
+	var inside_hw_irq: int
+
+
 #	func static deny_user_map(hw_irq: int)
 #		if hw_irq < 0 or hw_irq >= MAX_HW_IRQS
 #			return
 #		#prints(" DENY ")
 #		#printi(hw_irq)
 #		task_maps[hw_irq].pid = 0x66666666
-#		
-#	
-	func static set_func(soft_irq: int, F: void*)#Function)
+
+
+	func set_func(soft_irq: int, F: void*)#Function)
 		idt[soft_irq].set(F)
 #		deny_user_map(soft_irq - HARDWARE_IRQ_SHIFT)
-#	
-##	func static set_task(soft_irq: int, out t: Task)
+
+
+##	func set_task(soft_irq: int, out t: Task)
 ##		idt[soft_irq].set_task(t)
 ##		deny_user_map(soft_irq - HARDWARE_IRQ_SHIFT)
-#	
-	func static hw2soft(hw_irq: int) -> int
+
+
+	func hw2soft(hw_irq: int) -> int
 		return hw_irq + HARDWARE_IRQ_SHIFT
 
-	func static eoi(hw_irq: int)
+
+	func eoi(hw_irq: int)
 		if hw_irq >= 8
 			outportb(PIC2_COMMAND, 0x20)
 		outportb(PIC1_COMMAND, 0x20)
-	
-	func static mask(hw_irq: int)
+
+
+	func mask(hw_irq: int)
 		var index = hw_irq
 		var port = PIC1_DATA
 		if hw_irq >= 8
@@ -120,8 +125,9 @@ class IrqManager as @noauto
 #			prints(" > ")
 #			printh(&(v|mask), 1)
 			outportb(port, v | mask)
-			
-	func static unmask(hw_irq: int)
+
+
+	func unmask(hw_irq: int)
 		var index = hw_irq
 		var port = PIC1_DATA
 		if hw_irq >= 8
@@ -137,9 +143,9 @@ class IrqManager as @noauto
 #			prints(" > ")
 #			printh(&(v-mask), 1)
 			outportb(port, v - mask)
-		
-		
-	func static init()
+
+
+	func init()
 		prints("loading interrupt table...")
 
 		for mut i in idt
@@ -151,8 +157,8 @@ class IrqManager as @noauto
 ##			m.ktask = nil
 ##			m.utask = nil
 		inside_hw_irq = -1
-#		
-#	
+#
+#
 #		# ignore the timer for now
 ##		ignore_task = TaskManager.add_task_kernel("irq-ignore", int_ignore, 128, kernel_task)
 ##		set_task(hw2soft(0), ignore_task) # IRQ 0
@@ -164,10 +170,11 @@ class IrqManager as @noauto
 
 		#enable()
 		prints("   ok\n")
-	
-	func static init_pic()
+
+
+	func init_pic()
 		# move IRQs to higher interrupts
-		
+
 		# init
 		outportb(PIC1_COMMAND, 0x11)
 		outportb(PIC2_COMMAND, 0x11)
@@ -186,7 +193,7 @@ class IrqManager as @noauto
 		outportb(PIC1_DATA, 0xff)
 		outportb(PIC2_DATA, 0xff)
 
-	
+
 	func static load_idt()
 		__temp_p__ = &idt
 
@@ -205,23 +212,28 @@ class IrqManager as @noauto
 			#sti
 		}
 
+
 	func static enable()
 		asm {
 			sti
 		}
+
+
 	func static disable()
 		asm {
 			cli
 		}
-#	func static end_of_interrupt(hw_irq: int)
+
+
+#	func end_of_interrupt(hw_irq: int)
 #		#if hw_irq > 0
 #		#	prints(" END")
 #		#	printi(hw_irq)
 #		if hw_irq >= 8
 #			outportb(0xa0, 0x20)
 #		outportb(0x20, 0x20)
-#	
-##	func static sys_map_irq(hw_irq: int, t: Task, signal: int) -> int
+#
+##	func sys_map_irq(hw_irq: int, t: Task, signal: int) -> int
 ##		if hw_irq < 0 or hw_irq >= MAX_HW_IRQS
 ##			return -EINVAL
 ##		if signal < 0 or signal >= MAX_SIGNALS
@@ -236,7 +248,7 @@ class IrqManager as @noauto
 ##		if !m.ktask
 ##			m.ktask = TaskManager.add_task_kernel("irq-task", int_task_irq, 4096, kernel_task)
 ##			set_task(hw2soft(hw_irq), m.ktask)
-##			
+##
 ##			# task function will see this as a parameter
 ##			m.ktask.tss.esi = hw_irq
 ##		m.pid = t.pid
@@ -247,7 +259,7 @@ class IrqManager as @noauto
 ##		return 0
 ##
 #
-##	func static @noframe int_task_irq()
+##	func @noframe int_task_irq()
 ##		asm {
 ##			mov __temp_i__, esi
 ##		}
@@ -261,7 +273,7 @@ class IrqManager as @noauto
 ##			var t = m.utask
 ##			#printi(t.status)
 ##			#if t.status == TASK_STATUS_UNUSED
-##		
+##
 ##			if t.puid == m.puid
 ##				# link the task return into the handler...
 ##				t.in_hw_irq = hw_irq
@@ -275,8 +287,9 @@ class IrqManager as @noauto
 ##			asm {
 ##				iret
 ##			}
-##
-	func static @noframe int_ignore()
+
+
+	func @noframe int_ignore()
 		#prints("[ignore irq]")
 		#while true
 		#	pass
@@ -284,13 +297,15 @@ class IrqManager as @noauto
 			db 0x48
 			iret
 		}
-	
-	func static slow_endless_loop()
+
+
+	func slow_endless_loop()
 		while true
 			for i in 0:100000000
 				pass
 			prints(".")
 
-#	#var static ignore_task: Task*
+
+#	#var ignore_task: Task*
 #
 #

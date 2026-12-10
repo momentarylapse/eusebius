@@ -1,6 +1,7 @@
 use ..common.common.*
 use ..io.text.*
 
+
 class Cpu as @noauto
 	enum MSR as @noauto
 		EFER = 0xc0000080
@@ -8,6 +9,7 @@ class Cpu as @noauto
 		LSTAR = 0xc0000082
 		CSTAR = 0xc0000083
 		SF_MASK = 0xc0000084
+
 
 	func static read_msr(msr: MSR) -> i64
 		__temp_i__ = int(msr)
@@ -18,6 +20,8 @@ class Cpu as @noauto
 			mov __temp_i3__, edx
 		}
 		return i64(__temp_i2__) + (i64(__temp_i3__) << 32)
+
+
 	func static write_msr(msr: MSR, v: i64)
 		__temp_i__ = int(msr)
 		__temp_i2__ = int(v)
@@ -28,12 +32,16 @@ class Cpu as @noauto
 			mov edx, __temp_i3__
 			wrmsr
 		}
+
+
 	func static read_cr0() -> int
 		asm{
 			mov eax, cr0
 			mov __temp_i__, eax
 		}
 		return __temp_i__
+
+
 	func static write_cr0(e: int)
 		__temp_i__ = e
 		asm{
@@ -41,27 +49,30 @@ class Cpu as @noauto
 			mov cr0, eax
 		}
 
+
 	func static enable_longmode()
 		let e = read_msr(MSR.EFER)
 		write_msr(MSR.EFER, e | 0x00000100) # LM bit
-		
+
+
 #	func static enable_paging()
 #		write_cr0(read_cr0() | 0x80000000) # PG bit
-		
+
+
 	func static enable_sse()
 		var e = read_cr0()
 		e = e & 0xfffffffb # clear CR0.EM (don't emulate via IRQ)
 		e = e | 0x00000002 # set CR0.MP (inform about task-switches)
 		write_cr0(e)
-		
+
 		asm{
-	
+
 			mov eax, cr0
 			and eax, 0xfffffffb # clear CR0.EM (don't emulate via IRQ)
 			or eax, 0x00000002 # set CR0.MP (inform about task-switches)
 			mov cr0, eax
 			mov __temp_i__, eax
-	
+
 			# set CR4.OSFXSR (enable sse)
 			mov eax, cr4
 			#mov __temp_i__, eax
@@ -73,9 +84,11 @@ class Cpu as @noauto
 			_flush_sse:
 		}
 
+
 	func static enable_syscall()
 		write_msr(MSR.EFER, read_msr(MSR.EFER) | 1)
-	
+
+
 #	func static show_info()
 #		asm{
 #			mov eax, 0x8000000
@@ -90,4 +103,4 @@ class Cpu as @noauto
 #		printh(&__temp_i2__, 4)
 #		printh(&__temp_i3__, 4)
 #		prints("\n")
-	
+

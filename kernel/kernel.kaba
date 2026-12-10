@@ -9,6 +9,7 @@ use .dev.std_char_devs.*
 use .fs.fs.*
 use .fs.access.*
 use .fs.pipe.*
+use .hardware.acpi.*
 use .mem.memory.*
 use .mem.heap.*
 use .mem.paging.*
@@ -49,6 +50,7 @@ func main()
 	IrqManager.init()
 	ErrorManager.init()
 
+	ACPI.init()
 
 	BlockDevManager.init()
 

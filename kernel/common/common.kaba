@@ -1,55 +1,55 @@
 #define __STRING_CONST_AS_CSTRING__
 use kaba
 
-const O_RDONLY = 1
-const O_WRONLY = 2
-const O_RDWR = 3
-const O_APPEND = 16
-const O_CREATE = 32
-const O_NONBLOCK = 64
-const O_TRUNC = 128
+let O_RDONLY = 1
+let O_WRONLY = 2
+let O_RDWR = 3
+let O_APPEND = 16
+let O_CREATE = 32
+let O_NONBLOCK = 64
+let O_TRUNC = 128
 
-const EWOULDBLOCK = 128
-const ENOSPC = 127
-const EACCES = 126
-const EEXIST = 125
-const EINVAL = 124
-const ENOENT = 123
-const ENOMEM = 122
-const ESRCH = 121
-const ECHILD = 120
-const EBADF = 119
-const ENFILE = 118
-const EFAULT = 117
-const ENOSYS = 116
-const ENOTDIR = 115
-const EISDIR = 114
-const ENOTEMPTY = 113
-const ENOTSOCK = 112
-const EADDRINUSE = 111
-const ECONNREFUSED = 110
-const ENOTCONN = 109
+let EWOULDBLOCK = 128
+let ENOSPC = 127
+let EACCES = 126
+let EEXIST = 125
+let EINVAL = 124
+let ENOENT = 123
+let ENOMEM = 122
+let ESRCH = 121
+let ECHILD = 120
+let EBADF = 119
+let ENFILE = 118
+let EFAULT = 117
+let ENOSYS = 116
+let ENOTDIR = 115
+let EISDIR = 114
+let ENOTEMPTY = 113
+let ENOTSOCK = 112
+let EADDRINUSE = 111
+let ECONNREFUSED = 110
+let ENOTCONN = 109
 
-const F_GETFL = 1
-const F_SETFL = 2
+let F_GETFL = 1
+let F_SETFL = 2
 
-const SEEK_SET = 1
-const SEEK_CUR = 2
-const SEEK_END = 3
+let SEEK_SET = 1
+let SEEK_CUR = 2
+let SEEK_END = 3
 
-const SHMAT = 9
-const SHMDT = 10
-const SHMGET = 11
+let SHMAT = 9
+let SHMDT = 10
+let SHMGET = 11
 
-const SYS_SOCKET = 1
-const SYS_BIND = 2
-const SYS_CONNECT = 3
-const SYS_LISTEN = 4
-const SYS_ACCEPT = 5
-const SYS_SEND = 10
-const SYS_SENDTO = 11
-const SYS_RECV = 12
-const SYS_RECVFROM = 13
+let SYS_SOCKET = 1
+let SYS_BIND = 2
+let SYS_CONNECT = 3
+let SYS_LISTEN = 4
+let SYS_ACCEPT = 5
+let SYS_SEND = 10
+let SYS_SENDTO = 11
+let SYS_RECV = 12
+let SYS_RECVFROM = 13
 
 let SHM_ABSOLUTE = 1<<20
 let SHM_ULTRA_EVIL = 1<<21
@@ -59,7 +59,7 @@ let IPC_EXCL = 1<<13
 
 
 let KERNEL_NAME = "Eusebius"
-let KERNEL_VERSION = "0.2.99.1"
+let KERNEL_VERSION = "0.2.100.0"
 let MACHINE_TYPE = "x64"
 
 
@@ -71,9 +71,9 @@ let IDLE_STACK_SIZE = 0x00001000 # 4k
 # Low Level
 
 
-func memcpy(_dest: void&, _source: void&, size: int)
-	var dest = _dest as cstring&
-	let source = _source as cstring&
+func memcpy(_dest: void&, _source: void&, size: i32)
+	var dest = _dest as u8[0]&
+	let source = _source as u8[0]&
 	for n in 0:size
 		dest[n] = source[n]
 #	if size > 0
@@ -92,7 +92,7 @@ func memcpy(_dest: void&, _source: void&, size: int)
 #				loop _mem_cpy_loop
 #		}
 
-func strlen(s: cstring) -> int
+func strlen(s: cstring) -> i32
 	for i in 0:256
 		if s[i] == 0
 			return i
@@ -111,7 +111,7 @@ func strcat(out a: cstring, b: cstring)
 		if b[i] == 0
 			break
 
-func strcmp(a: cstring, b: cstring) -> int
+func strcmp(a: cstring, b: cstring) -> i32
 	for i in 0:256
 		if a[i] > b[i]
 			return 1
@@ -123,13 +123,13 @@ func strcmp(a: cstring, b: cstring) -> int
 
 
 
-func ceil_quot(n: int, m: int) -> int
+func ceil_quot(n: i32, m: i32) -> i32
 	return (n + m - 1) / m
 
 func ceil_quot(n: i64, m: i64) -> i64
 	return (n + m - 1) / m
 
-var __temp_i__, __temp_i2__, __temp_i3__, __temp_i4__: int
+var __temp_i__, __temp_i2__, __temp_i3__, __temp_i4__: i32
 var __temp_i64__: i64
 var __temp_p__, __temp_p2__, __temp_p3__, __temp_p4__: void*
 var __temp_r__: void&
@@ -147,16 +147,16 @@ func _i2p(i: i64) -> void&
 
 class Word
 	var c: u8[2]
-	func __i32__() -> int
-		let a: int = c[0]
-		let b: int = c[1]
+	func __i32__() -> i32
+		let a: i32 = c[0]
+		let b: i32 = c[1]
 		return a + b * 256
-	func mut set(i: int)
+	func mut set(i: i32)
 		c[0] = i
 		c[1] = i >> 8
-	func mut __iadd__(d: int)
-		set(int(self) + d)
-		
+	func mut __iadd__(d: i32)
+		set(i32(self) + d)
+
 
 
 #func _call_ppii(f: Function*, a: void*, b: void*, c: int, d: int) -> int

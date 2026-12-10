@@ -1,0 +1,126 @@
+use ..common.common.*
+use ..io.text.*
+use ..io.port.*
+use ..mem.paging.*
+
+func u16_to_i32(i: u16) -> i32
+	return *(&i as i32&) & 0x0000ffff
+
+
+func ppi(p0: void&, offset: i64) -> void&
+	return _i2p(_p2i(p0) + offset)
+
+
+namespace ACPI
+	class XSDP as @noauto
+		var signature: u8[8]
+		var x: i64
+		var addr32: i32
+		var length: i32
+		var addr64: i64
+		func revision() -> i32
+			return i32(x >> 56)
+		func addr() -> i64
+			if revision() >= 2
+				return addr64
+			return addr32
+
+
+	class XSDTHeader as @noauto
+		var signature: i32
+		var length: i32
+	let HEADER_SIZE = 36
+
+	var fadt: XSDTHeader*
+
+
+	func init()
+		prints("enable ACPI...")
+		fadt = nil
+
+		for xsdp in find_xsdp(_i2p(0x000e0000), 0x00020000)
+			# 0x000ee820 - "RSDT"
+			# 0x000f5310 - "RSD PTR " rev0
+			read_xsdp(xsdp)
+		else
+			for _xsdp in find_xsdp(_i2p(0x0009fc00), 0x00000400)
+				read_xsdp(_xsdp)
+			else
+				panic("XSDP NOT FOUND")
+
+		for x in fadt
+			enable()
+			prints(" ok\n")
+		else
+			panic("FADT NOT FOUND")
+
+
+	func find_xsdp(p0: void&, size: i32) -> XSDP*
+		var p = p0 as u8[0]&
+		for i in 0:size:16
+			var x = &p[i] as XSDP&
+			if p[i] == 'R' and p[i+1] == 'S' and p[i+2] == 'D' and p[i+3] == ' ' # "RSD PTR " ...
+				return x
+		return nil
+
+
+	func read_xsdp(xsdp: XSDP)
+	#	prints("xsdp...")
+
+		var psize = 4
+		if xsdp.revision() >= 2
+			psize = 8
+
+		# https://wiki.osdev.org/XSDT
+
+		var xsdt = _i2p(xsdp.addr()) as XSDTHeader&
+
+		let n = (xsdt.length - HEADER_SIZE) / psize
+		for i in 0:n
+			var addr = *(ppi(xsdt, HEADER_SIZE + i*psize) as i64&)
+			if psize == 4
+				addr = i32(addr)
+			var x = _i2p(addr) as XSDTHeader&
+	#		TextMode.prints_low(&x.signature as cstring&, 4)
+	#		prints("   ")
+			if x.signature == 0x50434146 # "FACP"
+				fadt = x
+
+			# FACP
+			# APIC
+			# HPET
+			# WAET
+
+
+	func enable()
+#		prints("FADT...")
+		for x in fadt
+			let irq = u16_to_i32(*(ppi(&x, HEADER_SIZE + 10) as u16&))
+			let cmd_port = *(ppi(&x, HEADER_SIZE + 12) as i32&)
+			let cmd_enable = i32(*(ppi(&x, HEADER_SIZE + 16) as u8&))
+			let cmd_disable = i32(*(ppi(&x, HEADER_SIZE + 17) as u8&))
+			let pm1a_ctrl = *(ppi(&x, HEADER_SIZE + 28) as i32&)
+	#		printi(cmd_port)
+	#		prints("  irq: ")
+	#		printi(irq)
+	#		prints("  enable: ")
+	#		printi(cmd_enable)
+	#		prints("  disable: ")
+	#		printi(cmd_disable)
+	#		prints("  pm1a: ")
+	#		printi(pm1a_ctrl)
+	#		prints("  ")
+	#		printi(inportw(pm1a_ctrl))
+		#	prints("\nactivating...")
+
+			outportb(cmd_port, cmd_enable)
+			for i in 0:1000000
+				pass
+			while (inportw(pm1a_ctrl) & 1) == 0
+				pass
+		#	printi(inportw(pm1a_ctrl))
+		#	prints(" ok?\n")
+
+		# https://wiki.osdev.org/FADT
+
+
