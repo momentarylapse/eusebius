@@ -49,3 +49,7 @@ func extern usleep(usec: i32) -> bool
 #func extern mapirq(irq: i32, signal: i32) -> bool
 
 
+func extern _p2i(p: void*) -> i64
+func extern _i2p(i: i64) -> void&
+
+

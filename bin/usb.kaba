@@ -1,35 +1,88 @@
 use .lib.std.std.*
 use .lib.pci.*
 
+class CapabilityRegisters as @noauto
+	var CAPLENGTH: u8 # 0x00
+	var _a: u8
+	var HCIVERSION: u16
+	var HCSPARAMS1, HCSPARAMS2, HCSPARAMS3: i32
+	var HCCPARAMS1: i32
+	var DBOFF: i32
+	var RTSOFF: i32
+	var HCCPARAMS2: i32
+
+
+class OperationalRegisters as @noauto # (5.4)
+	var USBCMD: i32
+	var USBSTS: i32
+	var PAGESIZE: i32
+	var _a, _b: i32
+	var DNCTRL: i32
+	var CRCR: i32
+
+# Host Controller USB Port Register Set
+# 0x04 PORTSC
+
+
+func u8_to_i32(i: u8) -> i32
+	var r = 0
+	r = i
+	return r
+
+func u16_to_i32(i: u16) -> i32
+	var r = 0
+	return r
+
+func ppi(p0: void&, offset: i64) -> void&
+	return _i2p(_p2i(p0) + offset)
+
 func show_device(d: PCIDevice)
 	let addr = d.bar[0] # since bar[1] is 0...
-	
+	if d.bar[1] != 0
+		print("ERROR bar[1] != 0...\n")
+
 	print("addr: 0x{{addr|8x}}\n")
 	var id = shmget(addr, 1024, IPC_CREAT | SHM_ABSOLUTE | SHM_ULTRA_EVIL)
 	print("id={{id}}\n")
-	var _p = shmat(id, 0) as i32[0]*
-	print(p2s(_p))
+	var p0 = shmat(id, 0)
+	print(p2s(p0))
 	print("\n")
-	for p in _p
-		print(p[0])
-		print("\n")
-		print(p[1])
-		print("\n")
-		print(p[2])
-		print("\n")
-		print(p[3])
-		print("\n")
+	for p in p0 as CapabilityRegisters*
 		print(as_binary(&p, 64).hex())
+		print("\n")
+		print(i32(p.CAPLENGTH))
+		print("  ")
+		print(p.DBOFF)
+		print("  ")
+		print(p.RTSOFF)
+		print("  ")
+		print(as_binary(&p.HCSPARAMS1, 4).hex())
+		print("\n")
+
+		print("----\n")
+		var op = ppi(&p, i32(p.CAPLENGTH)) as OperationalRegisters&
+	#	print(p2s(op))
+		print("\n")
+		print(as_binary(op, sizeof(OperationalRegisters)).hex())
+		print("\n")
+		print(as_binary(&op.USBCMD, 4).hex())
+		print("\n")
+		#op.USBCMD = op.USBCMD | 0x00000001 #  reset controller
+		op.USBCMD = 0x00000001 #  reset controller
+		print(as_binary(&op.USBCMD, 4).hex())
+		print("\n")
+		print(as_binary(&p.HCSPARAMS1, 4).hex())
+		print("\n")
 
 func main()
 	init_lib()
 	lib_print_endl = false
 	let args = get_args()
-	
+
 	var pci = new PCIController()
 	pci.scan()
 	for dev in pci.get(0x1b36, 0x000d)
 		print("FOUND!\n")
 		show_device(dev)
-	
+
 	exit(0)
